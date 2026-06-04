@@ -1,0 +1,201 @@
+{% load static %}
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8"/>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>ML Dashboard</title>
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/css/bootstrap.min.css" rel="stylesheet"/>
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css" rel="stylesheet"/>
+  <style>
+    :root{ --text:#f1f5f9; --muted:#94a3b8; --border:rgba(255,255,255,0.1); }
+    *{ box-sizing:border-box; margin:0; padding:0; }
+
+    body {
+      min-height:100vh;
+      font-family:'Segoe UI',system-ui,sans-serif;
+      color:var(--text);
+      display:flex; flex-direction:column;
+      background: url("{% static 'predictor/dashboard.png' %}") center center / cover no-repeat fixed;
+    }
+    body::before {
+      content:''; position:fixed; inset:0; z-index:0; pointer-events:none;
+      background: linear-gradient(160deg, rgba(4,8,20,0.38) 0%, rgba(6,12,28,0.28) 50%, rgba(4,8,20,0.38) 100%);
+    }
+
+    /* ── Navbar ── */
+    nav {
+      position:sticky; top:0; z-index:100;
+      background:rgba(4,8,20,0.55); backdrop-filter:blur(18px);
+      border-bottom:1px solid var(--border);
+      padding:0.6rem 1.8rem;
+      display:flex; align-items:center; justify-content:space-between;
+    }
+
+    /* right: user + logout */
+    .nav-right { display:flex; align-items:center; gap:0.6rem; }
+    .brand { display:flex; align-items:center; gap:0.6rem; text-decoration:none; }
+    .brand-icon { width:34px;height:34px;border-radius:9px;background:linear-gradient(135deg,#4f46e5,#06b6d4);display:flex;align-items:center;justify-content:center;font-size:1rem;color:#fff; }
+    .brand-name { font-weight:700;font-size:1.05rem;color:var(--text); }
+    .user-pill { background:rgba(255,255,255,0.07); border:1px solid var(--border); border-radius:8px; padding:0.35rem 0.85rem; font-size:0.82rem; color:var(--muted); display:flex;align-items:center;gap:0.4rem; }
+    .logout-btn { background:rgba(239,68,68,0.1); border:1px solid rgba(239,68,68,0.25); color:#f87171; border-radius:8px; padding:0.35rem 0.85rem; font-size:0.82rem; text-decoration:none; transition:all 0.2s; display:flex;align-items:center;gap:0.4rem; }
+    .logout-btn:hover { background:rgba(239,68,68,0.2); color:#fca5a5; }
+
+    /* ── Main ── */
+    main {
+      flex:1; position:relative; z-index:10;
+      display:flex; flex-direction:column; align-items:center; justify-content:center;
+      padding:3rem 1.5rem;
+    }
+
+    .hero-label {
+      display:inline-flex; align-items:center; gap:0.4rem;
+      background:rgba(79,70,229,0.15); border:1px solid rgba(79,70,229,0.35);
+      color:#a5b4fc; border-radius:20px; padding:0.3rem 0.9rem;
+      font-size:0.72rem; font-weight:700; letter-spacing:0.07em; text-transform:uppercase;
+      margin-bottom:1.2rem;
+    }
+    .hero-title {
+      font-size:clamp(2rem,5vw,3.2rem); font-weight:900; text-align:center;
+      line-height:1.15; margin-bottom:1rem;
+      background:linear-gradient(135deg,#e0e7ff,#a5b4fc,#06b6d4);
+      -webkit-background-clip:text; -webkit-text-fill-color:transparent; background-clip:text;
+    }
+    .hero-sub { color:var(--muted); font-size:1rem; text-align:center; max-width:520px; margin-bottom:3rem; }
+
+    /* ── Project cards ── */
+    .cards-row { display:flex; gap:1.8rem; flex-wrap:wrap; justify-content:center; width:100%; max-width:860px; }
+
+    .project-card {
+      flex:1; min-width:300px; max-width:400px;
+      border-radius:22px; padding:2rem;
+      text-decoration:none; color:var(--text);
+      position:relative; overflow:hidden;
+      transition:transform 0.3s ease, box-shadow 0.3s ease;
+      border:1px solid var(--border);
+      backdrop-filter:blur(12px);
+    }
+    .project-card:hover { transform:translateY(-6px); color:var(--text); }
+
+    .card-air {
+      background:linear-gradient(145deg,rgba(6,182,212,0.14) 0%,rgba(14,165,233,0.07) 50%,rgba(79,70,229,0.09) 100%);
+      box-shadow:0 8px 32px rgba(6,182,212,0.12);
+    }
+    .card-air:hover { box-shadow:0 20px 50px rgba(6,182,212,0.28); border-color:rgba(6,182,212,0.4); }
+    .card-air::before { content:''; position:absolute; top:0; left:0; right:0; height:2px; background:linear-gradient(90deg,transparent,#06b6d4,transparent); }
+
+    .card-cin {
+      background:linear-gradient(145deg,rgba(245,158,11,0.14) 0%,rgba(217,119,6,0.07) 50%,rgba(180,83,9,0.09) 100%);
+      box-shadow:0 8px 32px rgba(245,158,11,0.1);
+    }
+    .card-cin:hover { box-shadow:0 20px 50px rgba(245,158,11,0.25); border-color:rgba(245,158,11,0.4); }
+    .card-cin::before { content:''; position:absolute; top:0; left:0; right:0; height:2px; background:linear-gradient(90deg,transparent,#f59e0b,transparent); }
+
+    .card-icon { width:56px;height:56px;border-radius:16px;display:flex;align-items:center;justify-content:center;font-size:1.6rem;margin-bottom:1.2rem; }
+    .icon-air { background:rgba(6,182,212,0.18); color:#06b6d4; }
+    .icon-cin { background:rgba(245,158,11,0.18); color:#f59e0b; }
+
+    .card-num { font-size:0.7rem;font-weight:700;letter-spacing:0.1em;text-transform:uppercase;margin-bottom:0.4rem; }
+    .num-air { color:rgba(6,182,212,0.75); }
+    .num-cin { color:rgba(245,158,11,0.75); }
+
+    .card-title { font-size:1.2rem;font-weight:800;margin-bottom:0.5rem;line-height:1.3; }
+    .card-desc  { font-size:0.85rem;color:var(--muted);margin-bottom:1.4rem;line-height:1.5; }
+
+    .card-tags { display:flex;flex-wrap:wrap;gap:0.4rem;margin-bottom:1.5rem; }
+    .tag { font-size:0.72rem;padding:0.2rem 0.6rem;border-radius:6px;background:rgba(255,255,255,0.06);border:1px solid var(--border);color:var(--muted); }
+
+    .card-cta { display:inline-flex;align-items:center;gap:0.5rem;font-size:0.88rem;font-weight:700;padding:0.6rem 1.3rem;border-radius:10px;border:none;cursor:pointer;transition:all 0.2s; }
+    .cta-air { background:linear-gradient(135deg,#0891b2,#06b6d4);color:#fff;box-shadow:0 4px 16px rgba(6,182,212,0.3); }
+    .cta-air:hover { box-shadow:0 6px 24px rgba(6,182,212,0.48);transform:translateY(-1px); }
+    .cta-cin { background:linear-gradient(135deg,#b45309,#f59e0b);color:#fff;box-shadow:0 4px 16px rgba(245,158,11,0.3); }
+    .cta-cin:hover { box-shadow:0 6px 24px rgba(245,158,11,0.48);transform:translateY(-1px); }
+
+    /* ── Footer — always visible at bottom, never overlaps content ── */
+    footer {
+      position: sticky;
+      bottom: 0;
+      z-index: 10;
+      border-top: 1px solid var(--border);
+      padding: 0.75rem 2rem;
+      display: flex; align-items: center; justify-content: center;
+      background: rgba(4,8,20,0.82);
+      backdrop-filter: blur(14px);
+    }
+    .footer-inner { display:flex;align-items:center;gap:1.2rem;flex-wrap:wrap;justify-content:center; }
+    .footer-item { display:flex;align-items:center;gap:0.45rem;font-size:0.84rem; }
+    .footer-item i { font-size:0.9rem; }
+    .fi-name  { color:var(--muted); font-weight:600; }
+    .fi-name i { color:#06b6d4; }
+    .fi-email { color:var(--muted); }
+    .fi-email i { color:#06b6d4; }
+    .footer-sep { width:1px;height:16px;background:var(--border); }
+  </style>
+</head>
+<body>
+
+<!-- Navbar -->
+<nav>
+  <!-- Brand -->
+  <a class="brand" href="/">
+    <div class="brand-icon"><i class="bi bi-cpu-fill"></i></div>
+    <span class="brand-name">ML Dashboard</span>
+  </a>
+  <div class="nav-right">
+    <div class="user-pill"><i class="bi bi-person-circle"></i> {{ request.user.username }}</div>
+    <a href="/logout/" class="logout-btn"><i class="bi bi-box-arrow-right"></i> Logout</a>
+  </div>
+</nav>
+
+<!-- Main -->
+<main>
+  <div class="hero-label"><i class="bi bi-stars"></i> Machine Learning Projects</div>
+  <h1 class="hero-title">ML Classification<br>Dashboard</h1>
+  <p class="hero-sub">Select a project below to classify data using trained machine learning models.</p>
+
+  <div class="cards-row">
+
+    <a href="/air-quality/" class="project-card card-air">
+      <div class="card-icon icon-air"><i class="bi bi-wind"></i></div>
+      <div class="card-num num-air">Project 01</div>
+      <div class="card-title">Industrial–Residential<br>Air Quality Classification</div>
+      <div class="card-desc">Classify air quality measurements as Industrial or Residential based on pollutant levels using 6 ML algorithms.</div>
+      <div class="card-tags">
+        <span class="tag">CO · NO₂ · SO₂</span>
+        <span class="tag">O₃ · PM2.5 · PM10</span>
+        <span class="tag">Binary Classification</span>
+      </div>
+      <div class="card-cta cta-air">Open Project <i class="bi bi-arrow-right"></i></div>
+    </a>
+
+    <a href="/cinnamon/" class="project-card card-cin">
+      <div class="card-icon icon-cin"><i class="bi bi-flower1"></i></div>
+      <div class="card-num num-cin">Project 02</div>
+      <div class="card-title">Cinnamon Quality<br>Classification</div>
+      <div class="card-desc">Classify cinnamon samples as High, Medium, or Low quality based on chemical composition using 6 ML algorithms.</div>
+      <div class="card-tags">
+        <span class="tag">Moisture · Ash · Volatile Oil</span>
+        <span class="tag">Chromium · Coumarin</span>
+        <span class="tag">Multi-class Classification</span>
+      </div>
+      <div class="card-cta cta-cin">Open Project <i class="bi bi-arrow-right"></i></div>
+    </a>
+
+  </div>
+</main>
+
+<!-- Footer -->
+<footer>
+  <div class="footer-inner">
+    <div class="footer-item fi-name"><i class="bi bi-person-fill"></i> SHWETA SHEELAVANTAR</div>
+    <div class="footer-sep"></div>
+    <div class="footer-item fi-name"></i> Dept. of CSE</div>
+    <div class="footer-sep"></div>
+    <div class="footer-item fi-name"></i> MIT Kundapura</div>
+    <div class="footer-sep"></div>
+    <div class="footer-item fi-email"><i class="bi bi-envelope-fill"></i> shwetassshwetass7@gmail.com</div>
+  </div>
+</footer>
+
+</body>
+</html>

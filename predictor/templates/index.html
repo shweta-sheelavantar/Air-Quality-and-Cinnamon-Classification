@@ -1,0 +1,731 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8"/>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>ML Dashboard</title>
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/css/bootstrap.min.css" rel="stylesheet"/>
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css" rel="stylesheet"/>
+  <style>
+    :root {
+      --bg: #0f172a;
+      --surface: rgba(255,255,255,0.06);
+      --surface-solid: #1e293b;
+      --surface2: #263348;
+      --border: rgba(255,255,255,0.1);
+      --text: #f1f5f9;
+      --muted: #94a3b8;
+      --air: #06b6d4;
+      --cin: #f59e0b;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      color: var(--text);
+      font-family: 'Segoe UI', system-ui, sans-serif;
+      min-height: 100vh;
+      overflow-x: hidden;
+      background: var(--bg);
+    }
+
+    /* ═══════════════════════════════════════════
+       ANIMATED BACKGROUNDS
+    ═══════════════════════════════════════════ */
+
+    /* Shared canvas layer */
+    #bg-canvas {
+      position: fixed;
+      inset: 0;
+      z-index: 0;
+      pointer-events: none;
+      transition: opacity 0.6s ease;
+    }
+
+    /* AIR background — deep atmospheric sky */
+    .bg-air {
+      background:
+        radial-gradient(ellipse 80% 60% at 20% 10%, rgba(6,182,212,0.18) 0%, transparent 60%),
+        radial-gradient(ellipse 60% 50% at 80% 80%, rgba(79,70,229,0.15) 0%, transparent 55%),
+        radial-gradient(ellipse 50% 40% at 50% 50%, rgba(14,165,233,0.08) 0%, transparent 70%),
+        linear-gradient(160deg, #060d1f 0%, #0a1628 40%, #071220 70%, #050e1a 100%);
+    }
+
+    /* CINNAMON background — warm spice tones */
+    .bg-cin {
+      background:
+        radial-gradient(ellipse 70% 55% at 15% 15%, rgba(245,158,11,0.16) 0%, transparent 55%),
+        radial-gradient(ellipse 60% 50% at 85% 75%, rgba(217,119,6,0.14) 0%, transparent 55%),
+        radial-gradient(ellipse 50% 40% at 50% 40%, rgba(180,83,9,0.1) 0%, transparent 65%),
+        linear-gradient(160deg, #1a0f00 0%, #1f1200 40%, #180e00 70%, #120a00 100%);
+    }
+
+    /* Floating orbs */
+    .orb {
+      position: fixed;
+      border-radius: 50%;
+      filter: blur(80px);
+      pointer-events: none;
+      z-index: 0;
+      animation: floatOrb 12s ease-in-out infinite;
+    }
+    @keyframes floatOrb {
+      0%,100% { transform: translate(0,0) scale(1); }
+      33%      { transform: translate(30px,-40px) scale(1.08); }
+      66%      { transform: translate(-20px,25px) scale(0.95); }
+    }
+
+    /* AIR orbs */
+    .orb-air-1 { width:420px;height:420px; background:rgba(6,182,212,0.12); top:-80px; left:-100px; animation-duration:14s; }
+    .orb-air-2 { width:320px;height:320px; background:rgba(79,70,229,0.1);  bottom:10%; right:-60px; animation-duration:18s; animation-delay:-5s; }
+    .orb-air-3 { width:200px;height:200px; background:rgba(14,165,233,0.09); top:40%; left:40%; animation-duration:10s; animation-delay:-3s; }
+
+    /* CINNAMON orbs */
+    .orb-cin-1 { width:450px;height:450px; background:rgba(245,158,11,0.11); top:-100px; right:-80px; animation-duration:16s; }
+    .orb-cin-2 { width:300px;height:300px; background:rgba(217,119,6,0.1);   bottom:5%;  left:-50px; animation-duration:20s; animation-delay:-7s; }
+    .orb-cin-3 { width:180px;height:180px; background:rgba(180,83,9,0.09);   top:35%; right:30%; animation-duration:11s; animation-delay:-2s; }
+
+    /* Grid overlay */
+    .grid-overlay {
+      position: fixed; inset: 0; z-index: 0; pointer-events: none;
+      background-image:
+        linear-gradient(rgba(255,255,255,0.025) 1px, transparent 1px),
+        linear-gradient(90deg, rgba(255,255,255,0.025) 1px, transparent 1px);
+      background-size: 60px 60px;
+    }
+
+    /* Particles */
+    .particle {
+      position: fixed;
+      border-radius: 50%;
+      pointer-events: none;
+      z-index: 0;
+      animation: rise linear infinite;
+      opacity: 0;
+    }
+    @keyframes rise {
+      0%   { transform: translateY(100vh) scale(0); opacity: 0; }
+      10%  { opacity: 1; }
+      90%  { opacity: 0.6; }
+      100% { transform: translateY(-10vh) scale(1); opacity: 0; }
+    }
+
+    /* ═══════════════════════════════════════════
+       NAVBAR
+    ═══════════════════════════════════════════ */
+    .navbar {
+      position: sticky; top: 0; z-index: 200;
+      padding: 0.75rem 1.5rem;
+      border-bottom: 1px solid var(--border);
+      backdrop-filter: blur(20px);
+      transition: background 0.6s ease;
+    }
+    .navbar-air { background: rgba(6,10,25,0.85); }
+    .navbar-cin { background: rgba(20,10,0,0.85); }
+
+    .navbar-brand {
+      font-weight: 700; font-size: 1.1rem; color: var(--text) !important;
+      display: flex; align-items: center; gap: 0.6rem; text-decoration: none;
+    }
+    .brand-icon {
+      width: 32px; height: 32px; border-radius: 8px;
+      display: flex; align-items: center; justify-content: center;
+      font-size: 1rem;
+      transition: background 0.6s ease;
+    }
+    .brand-icon-air { background: linear-gradient(135deg, #0891b2, #4f46e5); }
+    .brand-icon-cin { background: linear-gradient(135deg, #d97706, #b45309); }
+
+    .nav-project-btn {
+      background: transparent;
+      border: 1px solid var(--border);
+      color: var(--muted);
+      border-radius: 8px;
+      padding: 0.4rem 1rem;
+      font-size: 0.85rem; font-weight: 500;
+      cursor: pointer;
+      transition: all 0.25s;
+      display: flex; align-items: center; gap: 0.4rem;
+    }
+    .nav-project-btn:hover { border-color: rgba(255,255,255,0.25); color: var(--text); }
+    .nav-project-btn.active-air  { background: rgba(6,182,212,0.15); border-color: var(--air); color: var(--air); }
+    .nav-project-btn.active-cin  { background: rgba(245,158,11,0.15); border-color: var(--cin); color: var(--cin); }
+
+    .user-badge {
+      background: rgba(255,255,255,0.06); border: 1px solid var(--border);
+      border-radius: 8px; padding: 0.35rem 0.8rem;
+      font-size: 0.82rem; color: var(--muted);
+      display: flex; align-items: center; gap: 0.4rem;
+    }
+    .logout-btn {
+      background: rgba(239,68,68,0.1); border: 1px solid rgba(239,68,68,0.25);
+      color: #f87171; border-radius: 8px; padding: 0.35rem 0.8rem;
+      font-size: 0.82rem; text-decoration: none; transition: all 0.2s;
+      display: flex; align-items: center; gap: 0.4rem;
+    }
+    .logout-btn:hover { background: rgba(239,68,68,0.2); color: #fca5a5; }
+
+    /* ═══════════════════════════════════════════
+       LAYOUT
+    ═══════════════════════════════════════════ */
+    .project-panel { display: none; position: relative; z-index: 10; }
+    .project-panel.active { display: block; }
+
+    /* ═══════════════════════════════════════════
+       HERO
+    ═══════════════════════════════════════════ */
+    .project-hero {
+      padding: 2.5rem 0 2rem;
+      border-bottom: 1px solid var(--border);
+      margin-bottom: 2rem;
+      position: relative;
+    }
+    .badge-tag {
+      display: inline-flex; align-items: center; gap: 0.4rem;
+      padding: 0.3rem 0.9rem; border-radius: 20px;
+      font-size: 0.72rem; font-weight: 700;
+      letter-spacing: 0.07em; text-transform: uppercase;
+      margin-bottom: 0.8rem;
+    }
+    .badge-air { background: rgba(6,182,212,0.15); color: var(--air); border: 1px solid rgba(6,182,212,0.35); }
+    .badge-cin { background: rgba(245,158,11,0.15); color: var(--cin); border: 1px solid rgba(245,158,11,0.35); }
+
+    .project-hero h1 {
+      font-size: 2rem; font-weight: 800; margin-bottom: 0.5rem;
+      line-height: 1.2;
+    }
+    .hero-air h1 { background: linear-gradient(135deg, #e0f7ff, #06b6d4, #818cf8); -webkit-background-clip: text; -webkit-text-fill-color: transparent; background-clip: text; }
+    .hero-cin h1 { background: linear-gradient(135deg, #fef3c7, #f59e0b, #d97706); -webkit-background-clip: text; -webkit-text-fill-color: transparent; background-clip: text; }
+
+    .project-hero p { color: var(--muted); font-size: 0.93rem; }
+    .info-chip {
+      display: inline-flex; align-items: center; gap: 0.35rem;
+      background: rgba(255,255,255,0.05); border: 1px solid var(--border);
+      border-radius: 8px; padding: 0.3rem 0.7rem;
+      font-size: 0.77rem; color: var(--muted); margin: 0.2rem;
+    }
+
+    /* ═══════════════════════════════════════════
+       CARDS
+    ═══════════════════════════════════════════ */
+    .card-dark {
+      background: rgba(255,255,255,0.04);
+      backdrop-filter: blur(16px);
+      border: 1px solid var(--border);
+      border-radius: 18px;
+      padding: 1.6rem;
+      position: relative;
+      overflow: hidden;
+    }
+    /* Subtle glow top-edge on cards */
+    .card-dark::before {
+      content: '';
+      position: absolute; top: 0; left: 10%; right: 10%; height: 1px;
+      border-radius: 50%;
+      transition: background 0.6s ease;
+    }
+    .panel-air .card-dark::before  { background: linear-gradient(90deg, transparent, rgba(6,182,212,0.5), transparent); }
+    .panel-cin .card-dark::before  { background: linear-gradient(90deg, transparent, rgba(245,158,11,0.5), transparent); }
+
+    .card-dark h5 {
+      font-size: 0.82rem; font-weight: 700; color: var(--muted);
+      text-transform: uppercase; letter-spacing: 0.07em;
+      margin-bottom: 1.3rem;
+      display: flex; align-items: center; gap: 0.5rem;
+    }
+
+    /* ═══════════════════════════════════════════
+       FORM
+    ═══════════════════════════════════════════ */
+    .form-label { color: #cbd5e1; font-size: 0.81rem; font-weight: 500; margin-bottom: 0.3rem; }
+    .form-control {
+      background: rgba(255,255,255,0.06);
+      border: 1px solid rgba(255,255,255,0.1);
+      color: var(--text); border-radius: 10px;
+      padding: 0.6rem 0.9rem; font-size: 0.9rem;
+      transition: border-color 0.2s, box-shadow 0.2s, background 0.2s;
+    }
+    .form-control:focus { background: rgba(255,255,255,0.09); color: var(--text); box-shadow: none; }
+    .form-control::placeholder { color: #3d5068; }
+    .form-control-air:focus { border-color: var(--air); box-shadow: 0 0 0 3px rgba(6,182,212,0.12); }
+    .form-control-cin:focus { border-color: var(--cin); box-shadow: 0 0 0 3px rgba(245,158,11,0.12); }
+    .input-unit {
+      background: rgba(255,255,255,0.04); border: 1px solid rgba(255,255,255,0.1);
+      border-left: none; color: var(--muted); font-size: 0.76rem;
+      border-radius: 0 10px 10px 0; padding: 0 0.7rem;
+    }
+    .input-group .form-control { border-radius: 10px 0 0 10px; }
+
+    /* ═══════════════════════════════════════════
+       BUTTONS
+    ═══════════════════════════════════════════ */
+    .btn-predict-air {
+      background: linear-gradient(135deg, #0891b2, #06b6d4, #38bdf8);
+      border: none; border-radius: 10px; padding: 0.72rem 2rem;
+      font-weight: 700; font-size: 0.95rem; color: #fff;
+      transition: all 0.2s; display: inline-flex; align-items: center; gap: 0.5rem;
+      box-shadow: 0 4px 20px rgba(6,182,212,0.3);
+    }
+    .btn-predict-air:hover { transform: translateY(-2px); box-shadow: 0 8px 28px rgba(6,182,212,0.45); color: #fff; }
+
+    .btn-predict-cin {
+      background: linear-gradient(135deg, #b45309, #d97706, #f59e0b);
+      border: none; border-radius: 10px; padding: 0.72rem 2rem;
+      font-weight: 700; font-size: 0.95rem; color: #fff;
+      transition: all 0.2s; display: inline-flex; align-items: center; gap: 0.5rem;
+      box-shadow: 0 4px 20px rgba(245,158,11,0.3);
+    }
+    .btn-predict-cin:hover { transform: translateY(-2px); box-shadow: 0 8px 28px rgba(245,158,11,0.45); color: #fff; }
+
+    /* ═══════════════════════════════════════════
+       RESULT BOX
+    ═══════════════════════════════════════════ */
+    .result-box {
+      border-radius: 14px; padding: 1.3rem 1.5rem;
+      display: flex; align-items: center; gap: 1rem; margin-top: 1.2rem;
+      animation: slideUp 0.4s ease;
+    }
+    @keyframes slideUp { from { opacity:0; transform:translateY(12px); } to { opacity:1; transform:translateY(0); } }
+    .result-box-air   { background: rgba(6,182,212,0.1);  border: 1px solid rgba(6,182,212,0.3); }
+    .result-box-cin   { background: rgba(245,158,11,0.1); border: 1px solid rgba(245,158,11,0.3); }
+    .result-box-error { background: rgba(239,68,68,0.1);  border: 1px solid rgba(239,68,68,0.3); }
+    .result-icon {
+      width: 50px; height: 50px; border-radius: 13px;
+      display: flex; align-items: center; justify-content: center;
+      font-size: 1.5rem; flex-shrink: 0;
+    }
+    .result-icon-air   { background: rgba(6,182,212,0.2);  color: var(--air); }
+    .result-icon-cin   { background: rgba(245,158,11,0.2); color: var(--cin); }
+    .result-icon-error { background: rgba(239,68,68,0.2);  color: #f87171; }
+    .result-label { font-size: 0.72rem; color: var(--muted); text-transform: uppercase; letter-spacing: 0.06em; }
+    .result-value { font-size: 1.3rem; font-weight: 800; }
+    .result-value-air   { color: var(--air); }
+    .result-value-cin   { color: var(--cin); }
+    .result-value-error { color: #f87171; }
+
+    /* ═══════════════════════════════════════════
+       ACCURACY BARS
+    ═══════════════════════════════════════════ */
+    .acc-row {
+      display: flex; align-items: center; gap: 0.8rem;
+      padding: 0.65rem 0; border-bottom: 1px solid rgba(255,255,255,0.05);
+    }
+    .acc-row:last-child { border-bottom: none; }
+    .acc-name { flex: 1; font-size: 0.84rem; color: #cbd5e1; }
+    .acc-bar-wrap { flex: 2; background: rgba(255,255,255,0.05); border-radius: 20px; height: 7px; overflow: hidden; }
+    .acc-bar { height: 100%; border-radius: 20px; width: 0; transition: width 1s cubic-bezier(.4,0,.2,1); }
+    .acc-bar-air { background: linear-gradient(90deg, #0891b2, #06b6d4, #38bdf8); box-shadow: 0 0 8px rgba(6,182,212,0.5); }
+    .acc-bar-cin { background: linear-gradient(90deg, #b45309, #d97706, #fbbf24); box-shadow: 0 0 8px rgba(245,158,11,0.5); }
+    .acc-pct { font-size: 0.82rem; font-weight: 700; color: var(--text); min-width: 44px; text-align: right; }
+    .best-badge {
+      font-size: 0.66rem; font-weight: 800; padding: 0.15rem 0.5rem;
+      border-radius: 20px; text-transform: uppercase; letter-spacing: 0.05em;
+    }
+    .best-badge-air { background: rgba(6,182,212,0.2);  color: var(--air); }
+    .best-badge-cin { background: rgba(245,158,11,0.2); color: var(--cin); }
+
+    .best-box {
+      margin-top: 1.2rem; padding: 1rem 1.2rem; border-radius: 12px;
+      display: flex; align-items: center; gap: 0.8rem;
+    }
+    .best-box-air { background: rgba(6,182,212,0.07);  border: 1px solid rgba(6,182,212,0.2); }
+    .best-box-cin { background: rgba(245,158,11,0.07); border: 1px solid rgba(245,158,11,0.2); }
+
+    .empty-state {
+      display: flex; flex-direction: column; align-items: center;
+      justify-content: center; min-height: 240px; text-align: center; gap: 1rem;
+    }
+    .empty-icon {
+      width: 60px; height: 60px; border-radius: 16px;
+      display: flex; align-items: center; justify-content: center; font-size: 1.7rem;
+    }
+    .empty-icon-air { background: rgba(6,182,212,0.1);  color: var(--air); }
+    .empty-icon-cin { background: rgba(245,158,11,0.1); color: var(--cin); }
+
+    @media (max-width: 768px) {
+      .project-hero h1 { font-size: 1.4rem; }
+      .nav-project-btn .label { display: none; }
+    }
+  </style>
+</head>
+<body class="bg-air">
+
+<!-- ══ BACKGROUND LAYERS ══════════════════════════════════════════════════ -->
+<div class="grid-overlay"></div>
+
+<!-- AIR orbs -->
+<div class="orb orb-air-1" id="orb-a1"></div>
+<div class="orb orb-air-2" id="orb-a2"></div>
+<div class="orb orb-air-3" id="orb-a3"></div>
+
+<!-- CINNAMON orbs -->
+<div class="orb orb-cin-1" id="orb-c1" style="display:none"></div>
+<div class="orb orb-cin-2" id="orb-c2" style="display:none"></div>
+<div class="orb orb-cin-3" id="orb-c3" style="display:none"></div>
+
+<!-- Particles container -->
+<div id="particles"></div>
+
+<!-- ══ NAVBAR ══════════════════════════════════════════════════════════════ -->
+<nav class="navbar navbar-air" id="main-navbar">
+  <div class="d-flex align-items-center gap-3 flex-wrap w-100">
+    <a class="navbar-brand me-auto" href="/">
+      <div class="brand-icon brand-icon-air" id="brand-icon"><i class="bi bi-cpu-fill"></i></div>
+      ML Dashboard
+    </a>
+    <div class="d-flex gap-2">
+      <button class="nav-project-btn {% if active_project == 'air' %}active-air{% endif %}"
+              id="btn-air" onclick="switchProject('air')">
+        <i class="bi bi-wind"></i><span class="label">Air Quality</span>
+      </button>
+      <button class="nav-project-btn {% if active_project == 'cinnamon' %}active-cin{% endif %}"
+              id="btn-cin" onclick="switchProject('cinnamon')">
+        <i class="bi bi-flower1"></i><span class="label">Cinnamon Quality</span>
+      </button>
+    </div>
+    <div class="d-flex align-items-center gap-2">
+      <div class="user-badge"><i class="bi bi-person-circle"></i> {{ request.user.username }}</div>
+      <a href="/logout/" class="logout-btn"><i class="bi bi-box-arrow-right"></i> Logout</a>
+    </div>
+  </div>
+</nav>
+
+<div class="container-xl px-3 px-md-4 py-4">
+
+<!-- ══ PROJECT 1 — AIR QUALITY ════════════════════════════════════════════ -->
+<div id="panel-air" class="project-panel panel-air {% if active_project == 'air' %}active{% endif %}">
+  <div class="project-hero hero-air">
+    <div class="badge-tag badge-air"><i class="bi bi-wind"></i> Project 1</div>
+    <h1>Industrial–Residential<br>Air Quality Classification</h1>
+    <p class="mt-2">Classify air quality measurements as Industrial or Residential based on pollutant levels.</p>
+    <div class="mt-3">
+      <span class="info-chip"><i class="bi bi-database"></i> City Types Dataset</span>
+      <span class="info-chip"><i class="bi bi-tags"></i> Binary Classification</span>
+      <span class="info-chip"><i class="bi bi-cpu"></i> 6 Algorithms</span>
+    </div>
+  </div>
+
+  <div class="row g-4">
+    <div class="col-lg-5">
+      <div class="card-dark h-100">
+        <h5><i class="bi bi-sliders" style="color:var(--air)"></i> Input Parameters</h5>
+        <form method="POST">
+          {% csrf_token %}
+          <input type="hidden" name="project" value="air"/>
+          <div class="row g-3">
+            <div class="col-6">
+              <label class="form-label">CO <small class="text-muted">(Carbon Monoxide)</small></label>
+              <div class="input-group">
+                <input type="number" step="any" name="co" class="form-control form-control-air" placeholder="e.g. 208" required/>
+                <span class="input-unit">ppm</span>
+              </div>
+            </div>
+            <div class="col-6">
+              <label class="form-label">NO₂ <small class="text-muted">(Nitrogen Dioxide)</small></label>
+              <div class="input-group">
+                <input type="number" step="any" name="no2" class="form-control form-control-air" placeholder="e.g. 15.9" required/>
+                <span class="input-unit">µg/m³</span>
+              </div>
+            </div>
+            <div class="col-6">
+              <label class="form-label">SO₂ <small class="text-muted">(Sulfur Dioxide)</small></label>
+              <div class="input-group">
+                <input type="number" step="any" name="so2" class="form-control form-control-air" placeholder="e.g. 13.2" required/>
+                <span class="input-unit">µg/m³</span>
+              </div>
+            </div>
+            <div class="col-6">
+              <label class="form-label">O₃ <small class="text-muted">(Ozone)</small></label>
+              <div class="input-group">
+                <input type="number" step="any" name="o3" class="form-control form-control-air" placeholder="e.g. 44" required/>
+                <span class="input-unit">µg/m³</span>
+              </div>
+            </div>
+            <div class="col-6">
+              <label class="form-label">PM2.5 <small class="text-muted">(Fine Particles)</small></label>
+              <div class="input-group">
+                <input type="number" step="any" name="pm25" class="form-control form-control-air" placeholder="e.g. 8.6" required/>
+                <span class="input-unit">µg/m³</span>
+              </div>
+            </div>
+            <div class="col-6">
+              <label class="form-label">PM10 <small class="text-muted">(Coarse Particles)</small></label>
+              <div class="input-group">
+                <input type="number" step="any" name="pm10" class="form-control form-control-air" placeholder="e.g. 9.4" required/>
+                <span class="input-unit">µg/m³</span>
+              </div>
+            </div>
+          </div>
+          <div class="mt-4">
+            <button type="submit" class="btn-predict-air">
+              <i class="bi bi-lightning-charge-fill"></i> Predict
+            </button>
+          </div>
+        </form>
+        {% if air_result %}
+          {% if "Invalid" in air_result %}
+          <div class="result-box result-box-error">
+            <div class="result-icon result-icon-error"><i class="bi bi-exclamation-triangle"></i></div>
+            <div><div class="result-label">Error</div><div class="result-value result-value-error">{{ air_result }}</div></div>
+          </div>
+          {% else %}
+          <div class="result-box result-box-air">
+            <div class="result-icon result-icon-air">
+              {% if "Industrial" in air_result %}<i class="bi bi-building-fill-gear"></i>{% else %}<i class="bi bi-house-fill"></i>{% endif %}
+            </div>
+            <div><div class="result-label">Prediction Result</div><div class="result-value result-value-air">{{ air_result }}</div></div>
+          </div>
+          {% endif %}
+        {% endif %}
+      </div>
+    </div>
+
+    <div class="col-lg-7">
+      <div class="card-dark h-100">
+        <h5><i class="bi bi-bar-chart-fill" style="color:var(--air)"></i> Model Accuracy Comparison</h5>
+        {% if air_accuracies %}
+          {% for name, acc in air_accuracies.items %}
+          <div class="acc-row">
+            <div class="acc-name">{{ name }}{% if name == air_best %}<span class="best-badge best-badge-air ms-2">Best</span>{% endif %}</div>
+            <div class="acc-bar-wrap"><div class="acc-bar acc-bar-air" data-width="{{ acc }}"></div></div>
+            <div class="acc-pct">{{ acc }}%</div>
+          </div>
+          {% endfor %}
+          <div class="best-box best-box-air">
+            <div style="width:38px;height:38px;border-radius:10px;background:rgba(6,182,212,0.2);display:flex;align-items:center;justify-content:center;color:var(--air);font-size:1.2rem;flex-shrink:0;">
+              <i class="bi bi-trophy-fill"></i>
+            </div>
+            <div>
+              <div style="font-size:0.72rem;color:var(--muted);text-transform:uppercase;letter-spacing:0.06em;">Best Performing Algorithm</div>
+              <div style="font-size:1.05rem;font-weight:800;color:var(--air);">{{ air_best }}</div>
+            </div>
+          </div>
+        {% else %}
+          <div class="empty-state">
+            <div class="empty-icon empty-icon-air"><i class="bi bi-bar-chart"></i></div>
+            <div style="color:var(--muted);font-size:0.9rem;">Enter values and click <strong style="color:var(--text)">Predict</strong><br>to see model accuracy comparison</div>
+          </div>
+        {% endif %}
+      </div>
+    </div>
+  </div>
+</div><!-- /panel-air -->
+
+<!-- ══ PROJECT 2 — CINNAMON ═══════════════════════════════════════════════ -->
+<div id="panel-cin" class="project-panel panel-cin {% if active_project == 'cinnamon' %}active{% endif %}">
+  <div class="project-hero hero-cin">
+    <div class="badge-tag badge-cin"><i class="bi bi-flower1"></i> Project 2</div>
+    <h1>Cinnamon Quality<br>Classification</h1>
+    <p class="mt-2">Classify cinnamon samples as High, Medium, or Low quality based on chemical composition.</p>
+    <div class="mt-3">
+      <span class="info-chip"><i class="bi bi-database"></i> Cinnamon Quality Dataset</span>
+      <span class="info-chip"><i class="bi bi-tags"></i> Multi-class Classification</span>
+      <span class="info-chip"><i class="bi bi-cpu"></i> 6 Algorithms</span>
+    </div>
+  </div>
+
+  <div class="row g-4">
+    <div class="col-lg-5">
+      <div class="card-dark h-100">
+        <h5><i class="bi bi-sliders" style="color:var(--cin)"></i> Input Parameters</h5>
+        <form method="POST">
+          {% csrf_token %}
+          <input type="hidden" name="project" value="cinnamon"/>
+          <div class="row g-3">
+            <div class="col-6">
+              <label class="form-label">Moisture</label>
+              <div class="input-group">
+                <input type="number" step="any" name="moisture" class="form-control form-control-cin" placeholder="e.g. 10.5" required/>
+                <span class="input-unit">%</span>
+              </div>
+            </div>
+            <div class="col-6">
+              <label class="form-label">Ash</label>
+              <div class="input-group">
+                <input type="number" step="any" name="ash" class="form-control form-control-cin" placeholder="e.g. 5.9" required/>
+                <span class="input-unit">%</span>
+              </div>
+            </div>
+            <div class="col-6">
+              <label class="form-label">Volatile Oil</label>
+              <div class="input-group">
+                <input type="number" step="any" name="volatile" class="form-control form-control-cin" placeholder="e.g. 1.2" required/>
+                <span class="input-unit">%</span>
+              </div>
+            </div>
+            <div class="col-6">
+              <label class="form-label">Acid Insoluble Ash</label>
+              <div class="input-group">
+                <input type="number" step="any" name="acid" class="form-control form-control-cin" placeholder="e.g. 0.28" required/>
+                <span class="input-unit">%</span>
+              </div>
+            </div>
+            <div class="col-6">
+              <label class="form-label">Chromium</label>
+              <div class="input-group">
+                <input type="number" step="any" name="chromium" class="form-control form-control-cin" placeholder="e.g. 0.002" required/>
+                <span class="input-unit">mg/kg</span>
+              </div>
+            </div>
+            <div class="col-6">
+              <label class="form-label">Coumarin</label>
+              <div class="input-group">
+                <input type="number" step="any" name="coumarin" class="form-control form-control-cin" placeholder="e.g. 0.004" required/>
+                <span class="input-unit">mg/kg</span>
+              </div>
+            </div>
+          </div>
+          <div class="mt-4">
+            <button type="submit" class="btn-predict-cin">
+              <i class="bi bi-lightning-charge-fill"></i> Predict
+            </button>
+          </div>
+        </form>
+        {% if cinnamon_result %}
+          {% if "Invalid" in cinnamon_result %}
+          <div class="result-box result-box-error">
+            <div class="result-icon result-icon-error"><i class="bi bi-exclamation-triangle"></i></div>
+            <div><div class="result-label">Error</div><div class="result-value result-value-error">{{ cinnamon_result }}</div></div>
+          </div>
+          {% else %}
+          <div class="result-box result-box-cin">
+            <div class="result-icon result-icon-cin">
+              {% if "High" in cinnamon_result %}<i class="bi bi-star-fill"></i>
+              {% elif "Medium" in cinnamon_result %}<i class="bi bi-star-half"></i>
+              {% else %}<i class="bi bi-star"></i>{% endif %}
+            </div>
+            <div><div class="result-label">Quality Prediction</div><div class="result-value result-value-cin">{{ cinnamon_result }}</div></div>
+          </div>
+          {% endif %}
+        {% endif %}
+      </div>
+    </div>
+
+    <div class="col-lg-7">
+      <div class="card-dark h-100">
+        <h5><i class="bi bi-bar-chart-fill" style="color:var(--cin)"></i> Model Accuracy Comparison</h5>
+        {% if cinnamon_accuracies %}
+          {% for name, acc in cinnamon_accuracies.items %}
+          <div class="acc-row">
+            <div class="acc-name">{{ name }}{% if name == cinnamon_best %}<span class="best-badge best-badge-cin ms-2">Best</span>{% endif %}</div>
+            <div class="acc-bar-wrap"><div class="acc-bar acc-bar-cin" data-width="{{ acc }}"></div></div>
+            <div class="acc-pct">{{ acc }}%</div>
+          </div>
+          {% endfor %}
+          <div class="best-box best-box-cin">
+            <div style="width:38px;height:38px;border-radius:10px;background:rgba(245,158,11,0.2);display:flex;align-items:center;justify-content:center;color:var(--cin);font-size:1.2rem;flex-shrink:0;">
+              <i class="bi bi-trophy-fill"></i>
+            </div>
+            <div>
+              <div style="font-size:0.72rem;color:var(--muted);text-transform:uppercase;letter-spacing:0.06em;">Best Performing Algorithm</div>
+              <div style="font-size:1.05rem;font-weight:800;color:var(--cin);">{{ cinnamon_best }}</div>
+            </div>
+          </div>
+        {% else %}
+          <div class="empty-state">
+            <div class="empty-icon empty-icon-cin"><i class="bi bi-bar-chart"></i></div>
+            <div style="color:var(--muted);font-size:0.9rem;">Enter values and click <strong style="color:var(--text)">Predict</strong><br>to see model accuracy comparison</div>
+          </div>
+        {% endif %}
+      </div>
+    </div>
+  </div>
+</div><!-- /panel-cin -->
+
+</div><!-- /container -->
+
+<script>
+  // ── State ──────────────────────────────────────────────────────────────────
+  let currentProject = '{% if active_project == "cinnamon" %}cinnamon{% else %}air{% endif %}';
+
+  // ── Particles ──────────────────────────────────────────────────────────────
+  const particleContainer = document.getElementById('particles');
+  const AIR_COLOR  = 'rgba(6,182,212,';
+  const CIN_COLOR  = 'rgba(245,158,11,';
+
+  function createParticle(project) {
+    const p = document.createElement('div');
+    p.className = 'particle';
+    const size = Math.random() * 4 + 2;
+    const color = project === 'air' ? AIR_COLOR : CIN_COLOR;
+    p.style.cssText = `
+      width:${size}px; height:${size}px;
+      left:${Math.random()*100}vw;
+      background:${color}${Math.random()*0.6+0.2});
+      animation-duration:${Math.random()*12+8}s;
+      animation-delay:${Math.random()*10}s;
+    `;
+    particleContainer.appendChild(p);
+    setTimeout(() => p.remove(), 22000);
+  }
+
+  function spawnParticles(project) {
+    particleContainer.innerHTML = '';
+    for (let i = 0; i < 28; i++) createParticle(project);
+    setInterval(() => createParticle(project), 1200);
+  }
+
+  // ── Background switch ──────────────────────────────────────────────────────
+  function applyBackground(project) {
+    const body = document.body;
+    const navbar = document.getElementById('main-navbar');
+    const brandIcon = document.getElementById('brand-icon');
+
+    // Orbs
+    ['orb-a1','orb-a2','orb-a3'].forEach(id => {
+      document.getElementById(id).style.display = project === 'air' ? 'block' : 'none';
+    });
+    ['orb-c1','orb-c2','orb-c3'].forEach(id => {
+      document.getElementById(id).style.display = project === 'cinnamon' ? 'block' : 'none';
+    });
+
+    if (project === 'air') {
+      body.className = 'bg-air';
+      navbar.className = 'navbar navbar-air';
+      brandIcon.className = 'brand-icon brand-icon-air';
+    } else {
+      body.className = 'bg-cin';
+      navbar.className = 'navbar navbar-cin';
+      brandIcon.className = 'brand-icon brand-icon-cin';
+    }
+  }
+
+  // ── Project switch ─────────────────────────────────────────────────────────
+  function switchProject(project) {
+    if (currentProject === project) return;
+    currentProject = project;
+
+    document.querySelectorAll('.project-panel').forEach(p => p.classList.remove('active'));
+    document.getElementById('btn-air').className = 'nav-project-btn';
+    document.getElementById('btn-cin').className = 'nav-project-btn';
+
+    if (project === 'air') {
+      document.getElementById('panel-air').classList.add('active');
+      document.getElementById('btn-air').classList.add('active-air');
+    } else {
+      document.getElementById('panel-cin').classList.add('active');
+      document.getElementById('btn-cin').classList.add('active-cin');
+    }
+
+    applyBackground(project);
+    spawnParticles(project);
+    animateBars();
+  }
+
+  // ── Animate accuracy bars ──────────────────────────────────────────────────
+  function animateBars() {
+    setTimeout(() => {
+      document.querySelectorAll('.acc-bar').forEach(bar => {
+        bar.style.width = (bar.dataset.width || 0) + '%';
+      });
+    }, 120);
+  }
+
+  // ── Init ───────────────────────────────────────────────────────────────────
+  document.addEventListener('DOMContentLoaded', () => {
+    applyBackground(currentProject);
+    spawnParticles(currentProject);
+    animateBars();
+  });
+</script>
+</body>
+</html>
